@@ -25,7 +25,9 @@ internal static class DemoSeed
             db.Memberships.Add(new Membership { OrganizationId = Key(3, org), UserId = Key(2, i), Role = role });
             db.ProjectMembers.Add(new ProjectMember
             {
-                OrganizationId = Key(3, org), ProjectId = Key(4, org), UserId = Key(2, i),
+                OrganizationId = Key(3, org),
+                ProjectId = Key(4, org),
+                UserId = Key(2, i),
                 Role = role == Role.Viewer ? Role.Viewer : Role.Member
             });
         }

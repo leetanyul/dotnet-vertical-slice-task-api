@@ -41,7 +41,10 @@ internal static class Organizations
         db.Memberships.Add(new Membership { OrganizationId = organization.Id, UserId = userId, Role = Role.Owner });
         db.AuditEvents.Add(new AuditEvent
         {
-            OrganizationId = organization.Id, ActorId = userId, TargetId = organization.Id, Action = "organization.created"
+            OrganizationId = organization.Id,
+            ActorId = userId,
+            TargetId = organization.Id,
+            Action = "organization.created"
         });
         await db.SaveChangesAsync(ct);
         return Results.Created($"/api/v1/organizations/{organization.Id}", new OrganizationView(organization.Id, organization.Name, Role.Owner));

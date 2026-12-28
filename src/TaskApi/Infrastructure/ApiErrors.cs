@@ -14,14 +14,20 @@ public sealed class ApiError(int status, string code) : Exception(code)
     {
         code ??= status switch
         {
-            400 => "invalid_request", 401 => "authentication_required", 403 => "access_denied",
-            404 => "resource_not_found", 405 => "method_not_allowed", 415 => "unsupported_media_type",
-            503 => "dependency_unavailable", _ => "request_failed"
+            400 => "invalid_request",
+            401 => "authentication_required",
+            403 => "access_denied",
+            404 => "resource_not_found",
+            405 => "method_not_allowed",
+            415 => "unsupported_media_type",
+            503 => "dependency_unavailable",
+            _ => "request_failed"
         };
         return Results.Problem(statusCode: status, title: Microsoft.AspNetCore.WebUtilities.ReasonPhrases.GetReasonPhrase(status),
             type: $"urn:task-api:error:{code}", extensions: new Dictionary<string, object?>
             {
-                ["code"] = code, ["traceId"] = Activity.Current?.TraceId.ToString() ?? http.TraceIdentifier,
+                ["code"] = code,
+                ["traceId"] = Activity.Current?.TraceId.ToString() ?? http.TraceIdentifier,
                 ["fields"] = fields ?? []
             });
     }

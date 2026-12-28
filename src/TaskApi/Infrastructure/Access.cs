@@ -38,8 +38,13 @@ public sealed class RequestScope
     public AuditEvent Audit(string action, Guid targetId, object? oldValue = null, object? newValue = null) =>
         new()
         {
-            ActorId = Actor.UserId, OrganizationId = OrganizationId, ProjectId = ProjectId, Action = action,
-            TargetId = targetId, OldValue = oldValue?.ToString(), NewValue = newValue?.ToString()
+            ActorId = Actor.UserId,
+            OrganizationId = OrganizationId,
+            ProjectId = ProjectId,
+            Action = action,
+            TargetId = targetId,
+            OldValue = oldValue?.ToString(),
+            NewValue = newValue?.ToString()
         };
 }
 

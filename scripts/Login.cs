@@ -31,7 +31,8 @@ internal static class DemoLogin
             throw new InvalidOperationException("Unexpected demo login form.");
         using var login = await client.PostAsync(action, new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["username"] = user, ["password"] = Environment.GetEnvironmentVariable("TASK_DEMO_PASSWORD") ?? "demo-local-only"
+            ["username"] = user,
+            ["password"] = Environment.GetEnvironmentVariable("TASK_DEMO_PASSWORD") ?? "demo-local-only"
         }));
         var location = login.Headers.Location ?? throw new InvalidOperationException("Demo login failed.");
         var query = System.Web.HttpUtility.ParseQueryString(location.Query);
@@ -40,8 +41,11 @@ internal static class DemoLogin
         client.DefaultRequestHeaders.Remove("Cookie");
         using var response = await client.PostAsync(endpoint + "token", new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["grant_type"] = "authorization_code", ["client_id"] = "task-swagger", ["redirect_uri"] = redirect,
-            ["code"] = code, ["code_verifier"] = verifier
+            ["grant_type"] = "authorization_code",
+            ["client_id"] = "task-swagger",
+            ["redirect_uri"] = redirect,
+            ["code"] = code,
+            ["code_verifier"] = verifier
         }));
         response.EnsureSuccessStatusCode();
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

@@ -9,12 +9,18 @@ public static class Authentication
 {
     internal static TokenValidationParameters Parameters(string issuer, string audience) => new()
     {
-        ValidateIssuerSigningKey = true, RequireSignedTokens = true,
+        ValidateIssuerSigningKey = true,
+        RequireSignedTokens = true,
         ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
-        ValidateIssuer = true, ValidIssuer = issuer,
+        ValidateIssuer = true,
+        ValidIssuer = issuer,
         IssuerValidator = (actual, _, _) => actual == issuer ? actual : throw new SecurityTokenInvalidIssuerException(),
-        ValidateAudience = true, ValidAudience = audience, IgnoreTrailingSlashWhenValidatingAudience = false,
-        ValidateLifetime = true, RequireExpirationTime = true, ClockSkew = TimeSpan.FromSeconds(10)
+        ValidateAudience = true,
+        ValidAudience = audience,
+        IgnoreTrailingSlashWhenValidatingAudience = false,
+        ValidateLifetime = true,
+        RequireExpirationTime = true,
+        ClockSkew = TimeSpan.FromSeconds(10)
     };
 
     public static void AddIdentity(this WebApplicationBuilder builder)
@@ -60,6 +66,8 @@ public static class Authentication
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddSwaggerGen(options =>
         {
+            options.DescribeAllParametersInCamelCase();
+            options.OperationFilter<RouteDocumentation>();
             options.SwaggerDoc("v1", new OpenApiInfo { Title = "Project Tasks", Version = "v1" });
             options.AddSecurityDefinition("oidc", new OpenApiSecurityScheme
             {

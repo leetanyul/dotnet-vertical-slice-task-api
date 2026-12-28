@@ -4,10 +4,12 @@ services:
     image: postgres:17.12-bookworm
     environment:
       POSTGRES_DB: sandbox_task
-      POSTGRES_USER: tasks_local
-      POSTGRES_PASSWORD: ${TASK_DB_PASSWORD:-local-db-only}
+      POSTGRES_USER: task_bootstrap
+      POSTGRES_PASSWORD: ${TASK_BOOTSTRAP_PASSWORD:-local-bootstrap-only}
+      TASK_DB_PASSWORD: ${TASK_DB_PASSWORD:-local-db-only}
     volumes:
       - task-data:/var/lib/postgresql/data
+      - ./infra/init.sql:/docker-entrypoint-initdb.d/10-task-role.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U tasks_local -d sandbox_task"]
       interval: 3s
@@ -31,7 +33,7 @@ services:
         - CMD
         - bash
         - -ec
-        - "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3; grep -q '200 OK' <&3"
+        - "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3; read -r status <&3; [[ \"$$status\" == *' 200 '* ]]"
       start_period: 40s
       interval: 5s
       timeout: 5s

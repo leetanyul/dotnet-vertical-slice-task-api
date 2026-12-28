@@ -40,6 +40,19 @@ public class ApiTests(StackFixture stack)
     public async Task PublicDocsUseCodeAndPkce()
     {
         var document = await stack.Client.GetStringAsync("/swagger/v1/swagger.json");
+        using var api = JsonDocument.Parse(document);
+        foreach (var path in api.RootElement.GetProperty("paths").EnumerateObject())
+        {
+            foreach (var operation in path.Value.EnumerateObject())
+            {
+                foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(path.Name, @"\{(\w+)\}"))
+                {
+                    Assert.Contains(operation.Value.GetProperty("parameters").EnumerateArray(), p =>
+                        p.GetProperty("name").GetString() == match.Groups[1].Value &&
+                        p.GetProperty("in").GetString() == "path" && p.GetProperty("required").GetBoolean());
+                }
+            }
+        }
         Assert.Contains("authorizationCode", document);
         Assert.DoesNotContain("implicitFlow", document);
         var html = await stack.Client.GetStringAsync("/swagger/index.html");
