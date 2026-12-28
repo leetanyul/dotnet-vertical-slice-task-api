@@ -1,0 +1,176 @@
+{
+  "realm": "tasks",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "accessTokenLifespan": 300,
+  "defaultSignatureAlgorithm": "RS256",
+  "roles": {
+    "realm": [
+      {
+        "name": "task-user"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "task-swagger",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "consentRequired": false,
+      "redirectUris": [
+        "http://localhost:${TASK_API_PORT}/swagger/oauth2-redirect.html"
+      ],
+      "webOrigins": [
+        "http://localhost:${TASK_API_PORT}"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "task-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "task-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "task-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "task_roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "10000000-0000-4000-8000-000000000001",
+      "username": "alice",
+      "firstName": "alice",
+      "lastName": "Demo",
+      "email": "alice@example.invalid",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": [
+        "task-user"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${TASK_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000002",
+      "username": "bob",
+      "firstName": "bob",
+      "lastName": "Demo",
+      "email": "bob@example.invalid",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": [
+        "task-user"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${TASK_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000003",
+      "username": "carol",
+      "firstName": "carol",
+      "lastName": "Demo",
+      "email": "carol@example.invalid",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": [
+        "task-user"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${TASK_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000004",
+      "username": "dave",
+      "firstName": "dave",
+      "lastName": "Demo",
+      "email": "dave@example.invalid",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": [
+        "task-user"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${TASK_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000005",
+      "username": "eve",
+      "firstName": "eve",
+      "lastName": "Demo",
+      "email": "eve@example.invalid",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": [
+        "task-user"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${TASK_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000006",
+      "username": "guest",
+      "firstName": "guest",
+      "lastName": "Demo",
+      "email": "guest@example.invalid",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${TASK_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}
