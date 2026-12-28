@@ -1,0 +1,78 @@
+RESULT baseline queries=27 p50=30.571ms p95=34.532ms
+Limit  (cost=3707.70..3707.76 rows=26 width=100) (actual time=13.248..13.251 rows=26 loops=1)
+  Buffers: local read=1664
+  ->  Sort  (cost=3707.70..3733.45 rows=10302 width=100) (actual time=13.247..13.248 rows=26 loops=1)
+        Sort Key: created_at DESC, id DESC
+        Sort Method: top-N heapsort  Memory: 32kB
+        Buffers: local read=1664
+        ->  Seq Scan on work_items w  (cost=0.00..3414.07 rows=10302 width=100) (actual time=0.028..11.280 rows=10000 loops=1)
+              Filter: ((organization_id = '30000000-0000-4000-8000-000000000001'::uuid) AND (project_id = '40000000-0000-4000-8000-000000000001'::uuid) AND ((state)::text = 'InProgress'::text))
+              Rows Removed by Filter: 90004
+              Buffers: local read=1664
+Planning Time: 0.045 ms
+Execution Time: 13.263 ms
+RESULT projection queries=1 p50=15.729ms p95=18.360ms
+Nested Loop Left Join  (cost=3708.15..3729.38 rows=26 width=206) (actual time=14.812..14.856 rows=26 loops=1)
+  Buffers: shared hit=106, local read=1664
+  ->  Nested Loop Left Join  (cost=3708.01..3723.20 rows=26 width=84) (actual time=14.807..14.838 rows=26 loops=1)
+        Buffers: shared hit=54, local read=1664
+        ->  Nested Loop Left Join  (cost=3707.86..3716.51 rows=26 width=100) (actual time=14.795..14.808 rows=26 loops=1)
+              Buffers: shared hit=2, local read=1664
+              ->  Limit  (cost=3707.70..3707.76 rows=26 width=100) (actual time=14.773..14.776 rows=26 loops=1)
+                    Buffers: local read=1664
+                    ->  Sort  (cost=3707.70..3733.45 rows=10302 width=100) (actual time=14.771..14.773 rows=26 loops=1)
+                          Sort Key: w.created_at DESC, w.id DESC
+                          Sort Method: top-N heapsort  Memory: 32kB
+                          Buffers: local read=1664
+                          ->  Seq Scan on work_items w  (cost=0.00..3414.07 rows=10302 width=100) (actual time=0.039..12.708 rows=10000 loops=1)
+                                Filter: ((organization_id = '30000000-0000-4000-8000-000000000001'::uuid) AND (project_id = '40000000-0000-4000-8000-000000000001'::uuid) AND ((state)::text = 'InProgress'::text))
+                                Rows Removed by Filter: 90004
+                                Buffers: local read=1664
+              ->  Memoize  (cost=0.16..2.03 rows=1 width=48) (actual time=0.001..0.001 rows=1 loops=26)
+                    Cache Key: w.organization_id, w.project_id, w.assignee_id
+                    Cache Mode: logical
+                    Hits: 25  Misses: 1  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                    Buffers: shared hit=2
+                    ->  Index Scan using ix_project_members_organization_id_user_id on project_members p  (cost=0.15..2.02 rows=1 width=48) (actual time=0.015..0.015 rows=1 loops=1)
+                          Index Cond: ((organization_id = w.organization_id) AND (user_id = w.assignee_id))
+                          Filter: (w.project_id = project_id)
+                          Buffers: shared hit=2
+        ->  Index Only Scan using ak_memberships_organization_id_user_id on memberships m  (cost=0.15..0.26 rows=1 width=32) (actual time=0.001..0.001 rows=1 loops=26)
+              Index Cond: ((organization_id = p.organization_id) AND (user_id = p.user_id))
+              Heap Fetches: 26
+              Buffers: shared hit=52
+  ->  Index Scan using pk_users on users u  (cost=0.14..0.24 rows=1 width=154) (actual time=0.000..0.000 rows=1 loops=26)
+        Index Cond: (id = m.user_id)
+        Buffers: shared hit=52
+Planning Time: 0.344 ms
+Execution Time: 14.957 ms
+RESULT projection+index queries=1 p50=0.923ms p95=1.327ms
+Nested Loop Left Join  (cost=0.87..31.43 rows=26 width=206) (actual time=0.022..0.069 rows=26 loops=1)
+  Buffers: shared hit=106, local hit=8
+  ->  Nested Loop Left Join  (cost=0.73..25.26 rows=26 width=84) (actual time=0.020..0.053 rows=26 loops=1)
+        Buffers: shared hit=54, local hit=8
+        ->  Nested Loop Left Join  (cost=0.58..18.57 rows=26 width=100) (actual time=0.016..0.031 rows=26 loops=1)
+              Buffers: shared hit=2, local hit=8
+              ->  Limit  (cost=0.42..9.82 rows=26 width=100) (actual time=0.010..0.017 rows=26 loops=1)
+                    Buffers: local hit=8
+                    ->  Index Scan Backward using ix_work_items_state_page on work_items w  (cost=0.42..3675.79 rows=10160 width=100) (actual time=0.009..0.015 rows=26 loops=1)
+                          Index Cond: ((organization_id = '30000000-0000-4000-8000-000000000001'::uuid) AND (project_id = '40000000-0000-4000-8000-000000000001'::uuid) AND ((state)::text = 'InProgress'::text))
+                          Buffers: local hit=8
+              ->  Memoize  (cost=0.16..2.03 rows=1 width=48) (actual time=0.000..0.000 rows=1 loops=26)
+                    Cache Key: w.organization_id, w.project_id, w.assignee_id
+                    Cache Mode: logical
+                    Hits: 25  Misses: 1  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                    Buffers: shared hit=2
+                    ->  Index Scan using ix_project_members_organization_id_user_id on project_members p  (cost=0.15..2.02 rows=1 width=48) (actual time=0.003..0.003 rows=1 loops=1)
+                          Index Cond: ((organization_id = w.organization_id) AND (user_id = w.assignee_id))
+                          Filter: (w.project_id = project_id)
+                          Buffers: shared hit=2
+        ->  Index Only Scan using ak_memberships_organization_id_user_id on memberships m  (cost=0.15..0.26 rows=1 width=32) (actual time=0.001..0.001 rows=1 loops=26)
+              Index Cond: ((organization_id = p.organization_id) AND (user_id = p.user_id))
+              Heap Fetches: 26
+              Buffers: shared hit=52
+  ->  Index Scan using pk_users on users u  (cost=0.14..0.24 rows=1 width=154) (actual time=0.000..0.000 rows=1 loops=26)
+        Index Cond: (id = m.user_id)
+        Buffers: shared hit=52
+Planning Time: 0.255 ms
+Execution Time: 0.088 ms
