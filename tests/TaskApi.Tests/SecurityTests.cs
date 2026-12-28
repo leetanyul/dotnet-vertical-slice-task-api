@@ -36,7 +36,7 @@ public class SecurityTests
     [InlineData(Role.Member, null, Role.Viewer)]
     [InlineData(Role.Owner, Role.Viewer, Role.Owner)]
     public void CannotEscalate(Role role, Role? from, Role? to) =>
-        Assert.Throws<ApiError>(() => Members.CheckRoleChange(new Access(Guid.NewGuid(), role, null, false), from, to));
+        Assert.Throws<ApiError>(() => MemberRules.CheckRoleChange(new Access(Guid.NewGuid(), role, null, false), from, to));
 
     [Theory]
     [InlineData("valid", true)]

@@ -1,0 +1,15 @@
+{
+  "profiles": {
+    "TaskApi": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "DOTNET_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "http://localhost:18083",
+      "launchUrl": "swagger/index.html",
+      "commandLineArgs": "--TaskApi:IdeLaunch=true"
+    }
+  }
+}

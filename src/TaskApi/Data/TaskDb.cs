@@ -49,6 +49,7 @@ public sealed class TaskDb(DbContextOptions<TaskDb> options) : DbContext(options
             .HasForeignKey(t => new { t.OrganizationId, t.ProjectId, t.AssigneeId })
             .HasPrincipalKey(m => new { m.OrganizationId, m.ProjectId, m.UserId })
             .OnDelete(DeleteBehavior.Restrict);
+        // EF는 UPDATE 조건에도 기존 버전을 넣어 저장 시점의 충돌을 감지한다.
         tasks.Property(t => t.Version).IsConcurrencyToken();
         tasks.Property(t => t.Title).HasMaxLength(160);
         tasks.Property(t => t.State).HasConversion<string>().HasMaxLength(16);

@@ -20,6 +20,14 @@ public sealed class Organization : Entity
 {
     public required string Name { get; set; }
     public bool IsDeleted { get; set; }
+
+    public bool Rename(string name)
+    {
+        var normalized = name.Trim();
+        if (IsDeleted || Name == normalized) return false;
+        Name = normalized;
+        return true;
+    }
 }
 
 public sealed class Membership : Entity
@@ -36,6 +44,14 @@ public sealed class Project : Entity
     public required Guid OrganizationId { get; init; }
     public required string Name { get; set; }
     public bool IsArchived { get; set; }
+
+    public bool Rename(string name)
+    {
+        var normalized = name.Trim();
+        if (IsArchived || Name == normalized) return false;
+        Name = normalized;
+        return true;
+    }
 }
 
 public sealed class ProjectMember : Entity

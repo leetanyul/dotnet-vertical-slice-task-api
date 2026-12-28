@@ -28,7 +28,7 @@ public sealed class TestHost(bool offline = false) : WebApplicationFactory<Progr
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         var port = int.Parse(Environment.GetEnvironmentVariable("KEYCLOAK_PORT") ?? "18183");
-        builder.UseEnvironment("Development")
+        builder.UseEnvironment("Development").UseSetting("Apm:Enabled", "false")
             .UseSetting("ConnectionStrings:Tasks", offline ? "Host=127.0.0.1;Port=1;Database=sandbox_task_test;Timeout=1" : TestSettings.Connection)
             .UseSetting("Auth:Issuer", $"http://localhost:{port}/realms/tasks").UseSetting("Auth:Audience", "task-api")
             .UseSetting("Auth:MetadataAddress", $"http://localhost:{port}/realms/tasks/.well-known/openid-configuration")
@@ -51,8 +51,9 @@ public sealed class StackFixture : IAsyncLifetime
     public async Task InitializeAsync()
     {
         Client = Host.CreateClient();
-        foreach (var name in new[] { "alice", "bob", "carol", "dave", "eve", "guest" })
-            _tokens[name] = await DemoLogin.TokenAsync(name);
+        var users = new[] { "alice", "bob", "carol", "dave", "eve", "guest" };
+        var tokens = await Task.WhenAll(users.Select(DemoLogin.TokenAsync));
+        for (var i = 0; i < users.Length; i++) _tokens[users[i]] = tokens[i];
     }
 
     public async Task<JsonElement> CallAsync(string user, string method, string url, int expected = 200, object? body = null)

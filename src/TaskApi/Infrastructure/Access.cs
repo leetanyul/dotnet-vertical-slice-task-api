@@ -1,4 +1,5 @@
 using System.Data;
+using System.Diagnostics;
 using Microsoft.AspNetCore.Authorization;
 
 namespace TaskApi.Infrastructure;
@@ -12,6 +13,7 @@ public sealed record Access(Guid UserId, Role OrganizationRole, Role? ProjectRol
     {
         Permission.DeleteOrganization => OrganizationRole == Role.Owner,
         Permission.Manage => IsManager,
+        // 관리자를 제외하면 조직과 프로젝트 양쪽에서 Member여야 업무를 변경할 수 있다.
         Permission.Write => IsManager || (OrganizationRole == Role.Member && (!IsProject || ProjectRole == Role.Member)),
         Permission.Read => IsManager || !IsProject || ProjectRole.HasValue,
         _ => false
@@ -48,7 +50,7 @@ public sealed class RequestScope
         };
 }
 
-public sealed class ScopeFilter(TaskDb db, RequestScope scope, IAuthorizationService authorization) : IEndpointFilter
+internal sealed class ScopeFilter(TaskDb db, RequestScope scope, IAuthorizationService authorization, ApmTracing tracing) : IEndpointFilter
 {
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
@@ -60,13 +62,29 @@ public sealed class ScopeFilter(TaskDb db, RequestScope scope, IAuthorizationSer
         var subject = http.User.FindFirst("sub")!.Value;
         var read = HttpMethods.IsGet(http.Request.Method);
 
-        // 읽기는 같은 스냅샷을 사용한다. 변경은 조직 행을 먼저 잠가 권한 회수와 직렬화한다.
+        // 조회 중 권한과 데이터가 서로 다른 시점을 가리키지 않도록 같은 스냅샷에서 읽는다.
         await using var transaction = await db.Database.BeginTransactionAsync(
             read ? IsolationLevel.RepeatableRead : IsolationLevel.ReadCommitted, ct);
         if (!read)
-            await db.Database.ExecuteSqlInterpolatedAsync(
-                $"SELECT 1 FROM organizations WHERE id = {organizationId} AND NOT is_deleted FOR UPDATE", ct);
+        {
+            var start = Stopwatch.GetTimestamp();
+            if (projectId is { } project)
+            {
+                // 조직 자격 회수와 충돌하도록 조직을 먼저 잠근다. 서로 다른 프로젝트 쓰기는 이 잠금을 공유한다.
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT 1 FROM organizations WHERE id = {organizationId} AND NOT is_deleted FOR SHARE", ct);
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT 1 FROM projects WHERE organization_id = {organizationId} AND id = {project} AND NOT is_archived FOR UPDATE", ct);
+            }
+            else
+            {
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT 1 FROM organizations WHERE id = {organizationId} AND NOT is_deleted FOR UPDATE", ct);
+            }
+            tracing.RecordLock(Stopwatch.GetElapsedTime(start), projectId.HasValue ? "project" : "organization");
+        }
 
+        // 잠금을 기다리는 동안 회수가 커밋됐을 수 있으므로 잠금 쿼리와 분리해 최신 자격을 읽는다.
         var actor = await db.Memberships
             .Where(m => m.OrganizationId == organizationId && m.User.Subject == subject && !m.Organization.IsDeleted)
             .Select(m => new Access(m.UserId, m.Role,
@@ -74,6 +92,7 @@ public sealed class ScopeFilter(TaskDb db, RequestScope scope, IAuthorizationSer
                     .Select(g => (Role?)g.Role).FirstOrDefault(), projectId.HasValue))
             .SingleOrDefaultAsync(ct) ?? throw ApiError.Missing();
 
+        // 볼 수 없는 대상은 404로 숨긴다. 볼 수 있어도 요청한 작업이 허용되지 않으면 403을 반환한다.
         if (!actor.Allows(Permission.Read) || (projectId.HasValue && !await db.Projects.AnyAsync(
                 p => p.OrganizationId == organizationId && p.Id == projectId && !p.IsArchived, ct)))
             throw ApiError.Missing();

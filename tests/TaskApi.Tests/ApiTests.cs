@@ -54,6 +54,25 @@ public class ApiTests(StackFixture stack)
             }
         }
         Assert.Contains("authorizationCode", document);
+        var list = api.RootElement.GetProperty("paths").EnumerateObject().Single(p => p.Name.EndsWith("/tasks", StringComparison.Ordinal)).Value;
+        var success = list.GetProperty("post").GetProperty("responses").GetProperty("201");
+        Assert.True(success.GetProperty("headers").TryGetProperty("Location", out _));
+        Assert.Equal(1, success.GetProperty("content").GetProperty("application/json").GetProperty("example").GetProperty("version").GetInt32());
+        var invalid = list.GetProperty("post").GetProperty("responses").GetProperty("400");
+        Assert.True(invalid.GetProperty("headers").TryGetProperty("X-Trace-Id", out _));
+        var example = invalid.GetProperty("content").GetProperty("application/problem+json").GetProperty("example");
+        Assert.Equal("title", example.GetProperty("fields")[0].GetString());
+        Assert.Equal("validation_failed", example.GetProperty("code").GetString());
+        var schemas = api.RootElement.GetProperty("components").GetProperty("schemas");
+        Assert.Equal(160, schemas.GetProperty("CreateTaskCommand").GetProperty("properties").GetProperty("title").GetProperty("maxLength").GetInt32());
+        Assert.Equal(6, schemas.GetProperty("ProblemResponse").GetProperty("required").GetArrayLength());
+        foreach (var suffix in new[] { "/state", "/assignee" })
+        {
+            var update = api.RootElement.GetProperty("paths").EnumerateObject().Single(p => p.Name.EndsWith(suffix, StringComparison.Ordinal));
+            var conflict = update.Value.GetProperty("put").GetProperty("responses").GetProperty("409");
+            Assert.Equal("stale_version", conflict.GetProperty("content").GetProperty("application/problem+json")
+                .GetProperty("example").GetProperty("code").GetString());
+        }
         Assert.DoesNotContain("implicitFlow", document);
         var html = await stack.Client.GetStringAsync("/swagger/index.html");
         Assert.Contains("index.js", html);

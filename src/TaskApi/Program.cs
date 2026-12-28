@@ -8,6 +8,13 @@ using TaskApi.Features.Tasks;
 using TaskApi.Features.Users;
 
 var builder = WebApplication.CreateBuilder(args);
+#if DEBUG
+if (builder.Environment.IsDevelopment() && args.Contains("--TaskApi:IdeLaunch=true") &&
+    System.Reflection.Assembly.GetEntryAssembly() == typeof(Program).Assembly)
+{
+    await LocalDebug.PrepareAsync(builder, args.Contains("--TaskApi:Standalone=true"));
+}
+#endif
 builder.Logging.ClearProviders().AddJsonConsole();
 builder.Logging.AddFilter("Microsoft", LogLevel.None).AddFilter("Npgsql", LogLevel.None);
 builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(15));
@@ -20,7 +27,16 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 });
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 var connection = builder.Configuration.GetConnectionString("Tasks") ?? throw new InvalidOperationException("Database is required.");
-builder.Services.AddDbContext<TaskDb>(options => options.UseNpgsql(connection).UseSnakeCaseNamingConvention());
+builder.Services.AddScoped<TaskWriter>();
+builder.Services.AddScoped<MemberWriter>();
+builder.Services.AddSingleton<ApmTracing>();
+builder.Services.AddSingleton<DatabaseTracing>();
+builder.Services.AddDbContext<TaskDb>((services, options) =>
+{
+    options.UseNpgsql(connection).UseSnakeCaseNamingConvention();
+    if (builder.Configuration.GetValue<bool>("Apm:Enabled"))
+        options.AddInterceptors(services.GetRequiredService<DatabaseTracing>());
+});
 builder.AddIdentity();
 var app = builder.Build();
 
@@ -36,7 +52,8 @@ if (app.Configuration.GetValue<bool>("Database:Migrate") || app.Configuration.Ge
     }
 }
 
-app.Use(ApiError.HandleAsync);
+var tracing = app.Services.GetRequiredService<ApmTracing>();
+app.Use((HttpContext http, RequestDelegate next) => ApiError.HandleAsync(http, next, tracing));
 app.UseStatusCodePages(context => ApiError.Problem(context.HttpContext, context.HttpContext.Response.StatusCode)
     .ExecuteAsync(context.HttpContext));
 if (app.Environment.IsDevelopment())

@@ -40,12 +40,15 @@ public class QueryBenchmarks(StackFixture stack, ITestOutputHelper output)
             .UseSnakeCaseNamingConvention().AddInterceptors(commands).Options;
         await using var db = new TaskDb(options);
         await using var transaction = await db.Database.BeginTransactionAsync();
-        // 임시 복사본으로 인덱스 유무를 비교한다. 원본 테이블과 인덱스에는 DDL을 실행하지 않는다.
-        await db.Database.ExecuteSqlRawAsync("""
-            CREATE TEMP TABLE work_items ON COMMIT DROP AS SELECT * FROM public.work_items;
+        var scope = new RequestScope { OrganizationId = DemoSeed.Key(3, 1), ProjectId = DemoSeed.Key(4, 1) };
+        // HTTP 검증으로 추가한 업무를 측정 표본에서 분리한다. 인덱스 변경은 세션의 임시 테이블에만 적용한다.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            CREATE TEMP TABLE work_items ON COMMIT DROP AS
+              SELECT * FROM public.work_items
+              WHERE organization_id = {scope.OrganizationId} AND project_id = {scope.ProjectId}
+                AND title ~ '^Batch [0-9]+$';
             ANALYZE pg_temp.work_items;
             """);
-        var scope = new RequestScope { OrganizationId = DemoSeed.Key(3, 1), ProjectId = DemoSeed.Key(4, 1) };
         var filter = new TaskQuery(State: WorkState.InProgress);
         var rows = await db.WorkItems.CountAsync(t => t.OrganizationId == scope.OrganizationId && t.ProjectId == scope.ProjectId);
         Assert.Equal(100000, rows);

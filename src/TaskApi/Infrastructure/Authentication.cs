@@ -67,6 +67,8 @@ public static class Authentication
         builder.Services.AddSwaggerGen(options =>
         {
             options.DescribeAllParametersInCamelCase();
+            options.SupportNonNullableReferenceTypes();
+            options.SchemaFilter<ContractSchema>();
             options.OperationFilter<RouteDocumentation>();
             options.SwaggerDoc("v1", new OpenApiInfo { Title = "Project Tasks", Version = "v1" });
             options.AddSecurityDefinition("oidc", new OpenApiSecurityScheme

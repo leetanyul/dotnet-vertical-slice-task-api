@@ -7,7 +7,7 @@ public sealed class TaskQueryValidator : AbstractValidator<TaskQuery>
 {
     public TaskQueryValidator()
     {
-        RuleFor(q => q.Search).MaximumLength(80);
+        RuleFor(q => q.Search).MaximumLength(80).Must(ValidationExtensions.IsDatabaseText);
         RuleFor(q => q.State).IsInEnum();
         RuleFor(q => q.AssigneeId).NotEqual(Guid.Empty);
         RuleFor(q => q.Sort).Must(s => s is "newest" or "oldest" or "title");
@@ -25,9 +25,9 @@ internal static class TaskQueries
 {
     public static void MapTaskQueries(this RouteGroupBuilder project)
     {
-        project.MapGet("/tasks", ListAsync).Needs(Permission.Read).WithTags("Tasks").Validate<TaskQuery>();
-        project.MapGet("/tasks/{taskId:guid}", GetAsync).Needs(Permission.Read).WithTags("Tasks");
-        project.MapGet("/statistics", StatisticsAsync).Needs(Permission.Read).WithTags("Tasks");
+        project.MapGet("/tasks", ListAsync).Needs(Permission.Read).WithTags("Tasks").Validate<TaskQuery>().TraceSlice("Tasks.List");
+        project.MapGet("/tasks/{taskId:guid}", GetAsync).Needs(Permission.Read).WithTags("Tasks").TraceSlice("Tasks.Get");
+        project.MapGet("/statistics", StatisticsAsync).Needs(Permission.Read).WithTags("Tasks").TraceSlice("Tasks.Statistics");
     }
 
     private static IQueryable<WorkItem> InProject(TaskDb db, RequestScope scope) =>
@@ -53,6 +53,7 @@ internal static class TaskQueries
             "oldest" => tasks.OrderBy(t => t.CreatedAt).ThenBy(t => t.Id),
             _ => tasks.OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Id)
         };
+        // 전체 건수를 따로 세지 않고 다음 페이지가 있는지 확인하려고 한 건 더 읽는다.
         return ProjectView(sorted.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize + 1));
     }
 

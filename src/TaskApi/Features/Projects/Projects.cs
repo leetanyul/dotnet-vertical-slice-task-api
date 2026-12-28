@@ -5,7 +5,7 @@ public sealed record ProjectView(Guid Id, string Name);
 
 public sealed class ProjectValidator : AbstractValidator<ProjectCommand>
 {
-    public ProjectValidator() => RuleFor(c => c.Name).NotEmpty().MaximumLength(100);
+    public ProjectValidator() => RuleFor(c => c.Name).NotEmpty().MaximumLength(100).Must(ValidationExtensions.IsDatabaseText);
 }
 
 internal static class Projects
@@ -42,7 +42,7 @@ internal static class Projects
     private static async Task<IResult> RenameAsync(ProjectCommand command, RequestScope scope, TaskDb db, CancellationToken ct)
     {
         var project = await db.Projects.SingleAsync(p => p.OrganizationId == scope.OrganizationId && p.Id == scope.ProjectId, ct);
-        project.Name = command.Name.Trim();
+        if (!project.Rename(command.Name)) return Results.NoContent();
         db.AuditEvents.Add(scope.Audit("project.renamed", project.Id));
         await db.SaveChangesAsync(ct);
         return Results.NoContent();

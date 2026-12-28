@@ -16,6 +16,7 @@ internal static class History
 
     private static async Task<List<EventView>> HistoryAsync(Guid taskId, RequestScope scope, TaskDb db, CancellationToken ct, int page = 1)
     {
+        // 이력이 없는 업무에는 빈 목록을, 이 프로젝트에 없는 업무에는 404를 반환한다.
         if (!await db.WorkItems.AnyAsync(t => t.OrganizationId == scope.OrganizationId && t.ProjectId == scope.ProjectId && t.Id == taskId, ct))
             throw ApiError.Missing();
         return await PageAsync(db.AuditEvents.Where(e => e.OrganizationId == scope.OrganizationId &&

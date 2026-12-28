@@ -7,7 +7,7 @@ public sealed record OrganizationView(Guid Id, string Name, Role Role);
 
 public sealed class OrganizationValidator : AbstractValidator<OrganizationCommand>
 {
-    public OrganizationValidator() => RuleFor(c => c.Name).NotEmpty().MaximumLength(100);
+    public OrganizationValidator() => RuleFor(c => c.Name).NotEmpty().MaximumLength(100).Must(ValidationExtensions.IsDatabaseText);
 }
 
 internal static class Organizations
@@ -57,7 +57,7 @@ internal static class Organizations
     private static async Task<IResult> RenameAsync(OrganizationCommand command, RequestScope scope, TaskDb db, CancellationToken ct)
     {
         var organization = await db.Organizations.SingleAsync(o => o.Id == scope.OrganizationId, ct);
-        organization.Name = command.Name.Trim();
+        if (!organization.Rename(command.Name)) return Results.NoContent();
         db.AuditEvents.Add(scope.Audit("organization.renamed", organization.Id));
         await db.SaveChangesAsync(ct);
         return Results.NoContent();

@@ -53,6 +53,13 @@ services:
       Auth__Issuer: http://localhost:${KEYCLOAK_PORT:-18183}/realms/tasks
       Auth__MetadataAddress: http://keycloak:8080/realms/tasks/.well-known/openid-configuration
       Auth__Audience: task-api
+      Apm__Enabled: ${Apm__Enabled:-false}
+      Apm__Endpoint: ${Apm__Endpoint:-}
+      Apm__Authorization: ${Apm__Authorization:-}
+      Apm__ServiceName: ${Apm__ServiceName:-dotnet-vertical-slice-task-api}
+      Apm__Environment: ${Apm__Environment:-local}
+      Apm__ServiceVersion: ${Apm__ServiceVersion:-1.0.0}
+      Apm__SampleRate: ${Apm__SampleRate:-1.0}
       Database__Migrate: "true"
       Demo__Seed: "true"
       Demo__Count: ${DEMO_COUNT:-1000}

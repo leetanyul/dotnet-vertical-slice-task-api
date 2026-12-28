@@ -12,11 +12,20 @@ jobs:
       TASK_TEST_CONNECTION: Host=127.0.0.1;Port=15483;Database=sandbox_task_test;Username=tasks_local;Password=local-db-only
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 scripts/quality.py secrets
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
       - run: dotnet tool restore
       - run: dotnet restore --locked-mode
+      - name: Check direct and transitive packages
+        run: |
+          mkdir -p artifacts
+          dotnet list package --vulnerable --include-transitive --format json --no-restore > artifacts/packages.json
+          python3 scripts/quality.py audit artifacts/packages.json
       - run: dotnet format --no-restore --verify-no-changes --exclude src/TaskApi/Data/Migrations
       - run: dotnet build -c Release --no-restore -warnaserror
       - run: dotnet ef migrations has-pending-model-changes --no-build -c TaskDb --configuration Release -p src/TaskApi
@@ -25,7 +34,13 @@ jobs:
         run: |
           docker compose -f compose.yaml -f infra/compose.test.yaml up -d --build --wait --wait-timeout 300
           docker compose exec -T db createdb -U task_bootstrap -O tasks_local sandbox_task_test
-      - run: dotnet test -c Release --no-build --settings coverage.runsettings --results-directory artifacts/results --logger "trx;LogFileName=tests.trx"
+      - run: python3 scripts/quality.py contract
+      - name: Test including clean schema and baseline upgrade
+        run: dotnet test -c Release --no-build --settings coverage.runsettings --results-directory artifacts/results --logger "trx;LogFileName=tests.trx"
+      - name: Check coverage for core logic and changes
+        env:
+          BASE_REVISION: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 scripts/quality.py coverage --base "$BASE_REVISION"
       - run: pwsh -NoProfile -File scripts/Smoke.ps1
       - uses: actions/upload-artifact@v4
         if: always()

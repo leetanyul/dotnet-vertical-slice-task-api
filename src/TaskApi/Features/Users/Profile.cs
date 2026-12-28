@@ -7,7 +7,7 @@ public sealed record ProfileView(Guid Id, string DisplayName);
 
 public sealed class ProfileValidator : AbstractValidator<ProfileCommand>
 {
-    public ProfileValidator() => RuleFor(c => c.DisplayName).NotEmpty().MaximumLength(60);
+    public ProfileValidator() => RuleFor(c => c.DisplayName).NotEmpty().MaximumLength(60).Must(ValidationExtensions.IsDatabaseText);
 }
 
 internal static class Profile

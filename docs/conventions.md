@@ -39,6 +39,15 @@ Microsoft C# 관례, 파일 범위 네임스페이스, 4칸 들여쓰기, nullab
 }
 ```
 
+### 입력과 오류 응답
+
+제목, 조직명, 프로젝트명, 표시명과 검색어에서 NUL(U+0000)을 거부한다. 예를 들어 `{"title":"a\u0000b"}`는 400, `code=validation_failed`, `fields=["title"]`이다. 입력값과 SQL 원문을 반송하지 않는다. 이름 변경은 권한 확인 후 앞뒤 공백을 제거해 비교한다. 같으면 204를 반환하고 감사 이벤트와 `updatedAt`을 유지한다. 다른 값이면 이름과 한 건의 이력을 같은 트랜잭션에서 커밋한다.
+
+- 400은 `validation_failed`, `invalid_request`, `invalid_page`, `invalid_project_role`을 구분한다. 필드를 특정할 수 없으면 `fields`는 빈 배열이다.
+- 401 `authentication_required`, 403 `access_denied`, 404 `resource_not_found`로 인증, 허용되지 않은 작업, 보이지 않는 대상을 구분한다.
+- 409는 `already_exists`, `resource_in_use`, `profile_required`, `stale_version`이다. 구버전이면 최신 상태를 다시 확인한다. 저장할 수 없는 문자열이나 알려진 CHECK 제약 위반은 400이다. 연결 장애와 시간 초과는 503 `dependency_unavailable`, 분류되지 않은 서버 오류는 500 `internal_error`다.
+- 업무 목록은 1부터 시작하고 마지막 정렬 키는 ID다. `hasMore`가 다음 페이지 유무를 나타낸다. 감사·업무 이력은 `page` 1~10000, 기본 1, 고정 50건의 배열이다. 날짜는 UTC ISO 8601이다. 응답 `X-Trace-Id`와 문제 응답 `traceId`를 [APM](apm.md) 및 JSON 로그에서 대조한다.
+
 ## 권한 회수 재현
 
 시드 데이터를 유지하려면 Alice로 새 조직과 프로젝트를 만든다. Carol의 `GET /users/me`에서 사용자 ID를 받아 조직과 프로젝트의 `members/{userId}`에 차례로 `{"role":"Member"}`를 PUT한다. Carol의 기존 토큰으로 업무를 생성한다. Alice가 프로젝트 역할을 Viewer로 바꾸면 Carol의 쓰기는 403이고 읽기는 200이다. 자격을 DELETE하면 조회는 404가 된다. `GET O/audit-events`에서 변경 주체와 전후 값을 확인한다. 자동 검사는 `dotnet test -c Release --filter FullyQualifiedName~RoleRevocationUsesSameToken`이다.
