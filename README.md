@@ -1,14 +1,29 @@
-# 조직별 업무 관리 API
+# 조직별 업무 관리 API | ASP.NET Core와 Vertical Slice
 
-한 사람이 여러 조직에 속할 때 **어떤 프로젝트의 업무를 읽고 바꿀 수 있는가**를 다루는 ASP.NET Core 예제다. Keycloak이 로그인한 사용자를 식별한다. API는 매 요청에서 현재 구성원 자격을 조회하고, 권한 회수와 업무 변경을 같은 조직 잠금으로 조정한다.
+[![CI](https://github.com/leetanyul/dotnet-vertical-slice-task-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/leetanyul/dotnet-vertical-slice-task-api/actions/workflows/ci.yml)
+
+프로젝트에서 제외된 사용자가 아직 유효한 액세스 토큰으로 업무를 다시 읽을 수 있을까? Keycloak이 사용자를 식별하고 API는 요청마다 현재 조직과 프로젝트의 권한을 조회한다. **권한 회수가 끝난 뒤에는 같은 토큰으로 조회해도 404를 반환한다.**
 
 .NET 10 · C# · EF Core 10 · PostgreSQL 17 · Keycloak 26 · FluentValidation · xUnit · k6
 
-## 1. 바로 실행하기
+[접근 제어](src/TaskApi/Infrastructure/Access.cs) · [업무 변경](src/TaskApi/Features/Tasks/TaskCommands.cs) · [목록 조회](src/TaskApi/Features/Tasks/TaskQueries.cs) · [쿼리 비교](tests/TaskApi.Tests/QueryBenchmarks.cs)
 
-Docker Engine과 Compose v2 이상이 있는 환경에서 저장소 루트에서 실행한다. 기본 개발값으로 실행되므로 `.env`는 선택 사항이다.
+## 권한과 동시 수정
+
+| 확인할 상황 | 기대 응답 | 적용한 규칙 |
+|---|---|---|
+| Atlas의 Viewer가 업무를 생성 | 403 | 프로젝트를 볼 수 있어도 쓰기 권한을 따로 검사한다. |
+| South 소유자가 North의 업무를 조회 | 404 | 접근 범위를 벗어난 리소스의 존재 여부를 숨긴다. |
+| 업무 배정과 권한 회수가 동시에 발생 | 커밋 순서에 따라 처리 | 조직 행을 먼저 잠근 뒤 권한을 다시 확인한다. 회수 시 담당자를 해제하고 이력을 남긴다. |
+| 같은 버전으로 두 사용자가 서로 다르게 수정 | 200 한 건, 409 한 건 | 변경마다 `version`을 올리고 이전 버전의 수정을 거절한다. |
+
+## 로컬 실행
+
+Docker Engine과 Compose v2가 필요하다. 기본 개발값으로 실행되므로 `.env`는 선택 사항이다.
 
 ```sh
+git clone https://github.com/leetanyul/dotnet-vertical-slice-task-api.git
+cd dotnet-vertical-slice-task-api
 docker compose up --build -d --wait --wait-timeout 300
 docker compose ps
 curl -f http://localhost:18083/health/ready
@@ -33,7 +48,8 @@ curl -f http://localhost:18083/health/ready
 | eve | South Owner | Delta만 |
 | guest | API 사용 역할 없음 | 로그인 후 업무 API 403 |
 
-## 2. 실제 토큰으로 업무 생성부터 이력까지
+<details>
+<summary>PowerShell로 업무 생성, 담당자 지정, 상태 변경과 이력 조회하기</summary>
 
 PowerShell 7과 .NET SDK 10.0.405를 사용한다. [로그인 도우미](scripts/Login.cs)는 로컬 Keycloak 로그인 폼에서 인가 코드와 PKCE 검증값을 교환한다. 토큰은 변수에 담고 출력하지 않는다. 유효기간은 5분이다.
 
@@ -56,7 +72,11 @@ Invoke-RestMethod "$project/tasks?state=InProgress&sort=newest&page=1&pageSize=2
 
 `pwsh -File scripts/Smoke.ps1`은 실행 중인 API에 실제 HTTP 요청 7개를 보내 상태 코드와 오류 추적 ID를 검증한다. [API 계약과 권한 회수 재현](docs/conventions.md) · [전체 테스트 실행](docs/testing.md)
 
-## 3. 구조
+</details>
+
+## 기능별 구조와 CQRS
+
+각 기능 폴더에 요청 모델, 검증기, 명령과 조회 처리를 모았다. 동일한 PostgreSQL을 사용하며 변경 시에는 업무와 감사 이력을 한 번에 저장한다. 읽기 요청에는 필요한 필드만 담은 DTO를 반환한다.
 
 ```mermaid
 flowchart LR
@@ -108,12 +128,20 @@ erDiagram
     PROJECTS o|--o{ AUDIT_EVENTS : scopes
 ```
 
-## 4. 검증 결과
+## 업무 10만 건에서 최신 25건 조회하기
 
-Windows 로컬 전용 PostgreSQL 17.12와 Keycloak 26.8.4를 실행해 확인했다. .NET Release 빌드와 게시, 포맷, 모델 변경 검사, 의존성 취약점 검사를 수행했다. **xUnit 49/49**, 실행 코드 줄 91.08%, 분기 73.38%다. EF 생성 파일과 설계용 팩터리는 제외했다.
+진행 중인 업무 1만 건 중 최신 25건과 다음 페이지 판별용 1건을 읽었다. 세 방식에서 담당자 이름을 포함한 결과 26건이 같은지 먼저 검사했다.
 
-- 10만 건 중 진행 중인 업무 최신순 25건을 비교했다. 담당자 조회를 합치고 복합 인덱스를 적용하자 SQL 실행 횟수는 27회에서 1회, 조회 p95는 34.532ms에서 1.327ms로 줄었다.
-- Kestrel과 실제 토큰으로 k6 5명, 30초를 실행했다. 2,724건 모두 성공했고 HTTP p95는 5.72ms였다. [측정 방법, 실행 계획과 한계](docs/performance.md)
-- 이 PC에 Docker Engine이 없어 두 Compose 구성의 `config --quiet` 검증까지 진행했다. 이미지 빌드와 컨테이너 기동, GitHub Actions 실행, 브라우저 조작은 미검증이다. [CI](.github/workflows/ci.yml)에는 컨테이너 기동과 HTTP 검사를 포함했다.
+| 조회 방식 | SQL 횟수 | 조회 p95 |
+|---|---:|---:|
+| 업무별 담당자 추가 조회 | 27 | 34.532 ms |
+| 단일 DTO 프로젝션 | 1 | 18.360 ms |
+| 프로젝션과 복합 인덱스 | 1 | 1.327 ms |
 
-[개발 참여](CONTRIBUTING.md) · [문제 해결](docs/troubleshooting.md) · [보안 경계](docs/security.md)
+비교용 임시 테이블에서 각 방식별 예열 3회 후 30회 측정한 EF Core 조회 시간이다. HTTP 처리와 권한 조회는 별도로 측정했다. [실행 계획 원문](docs/query-plans.txt)과 [측정 조건](docs/performance.md)에 정렬과 인덱스 선택 근거가 있다.
+
+- 실제 Keycloak과 PostgreSQL을 사용한 Windows 검증에서 xUnit 49건이 통과했다. 라인 커버리지 91.08%, 분기 73.38%다.
+- Kestrel에 k6 가상 사용자 5명이 30초 동안 요청했다. 총 2,724건 중 실패 0건, HTTP p95는 5.72ms였다. 동일 조건의 목록 조회를 반복한 결과다.
+- 조직 단위 쓰기 잠금은 권한 변경 순서를 명확히 하지만 같은 조직에 쓰기가 몰리면 경합이 늘 수 있다.
+
+[테스트 절차](docs/testing.md) · [API 계약](docs/conventions.md) · [인증과 권한](docs/security.md) · [문제 해결](docs/troubleshooting.md) · [기여 방법](CONTRIBUTING.md)
