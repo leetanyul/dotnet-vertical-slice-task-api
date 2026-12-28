@@ -29,6 +29,8 @@ public sealed class ApiError(int status, string code) : Exception(code)
     public static async Task HandleAsync(HttpContext http, RequestDelegate next)
     {
         var started = Stopwatch.GetTimestamp();
+        var traceId = Activity.Current?.TraceId.ToString() ?? http.TraceIdentifier;
+        http.Response.Headers["X-Trace-Id"] = traceId;
         try { await next(http); }
         catch (OperationCanceledException) when (http.RequestAborted.IsCancellationRequested) { http.Response.StatusCode = 499; }
         catch (Exception ex) when (!http.Response.HasStarted)
@@ -52,7 +54,7 @@ public sealed class ApiError(int status, string code) : Exception(code)
             http.RequestServices.GetRequiredService<ILogger<ApiError>>().LogInformation(
                 "{Method} {Route} {Status} {ElapsedMs} ms {TraceId}", http.Request.Method,
                 (http.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "unknown",
-                http.Response.StatusCode, Stopwatch.GetElapsedTime(started).TotalMilliseconds, Activity.Current?.TraceId.ToString());
+                http.Response.StatusCode, Stopwatch.GetElapsedTime(started).TotalMilliseconds, traceId);
         }
     }
 }
