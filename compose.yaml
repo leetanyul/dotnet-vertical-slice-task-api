@@ -1,0 +1,64 @@
+name: dotnet-task-sandbox
+services:
+  db:
+    image: postgres:17.12-bookworm
+    environment:
+      POSTGRES_DB: sandbox_task
+      POSTGRES_USER: tasks_local
+      POSTGRES_PASSWORD: ${TASK_DB_PASSWORD:-local-db-only}
+    volumes:
+      - task-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U tasks_local -d sandbox_task"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-18183}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      TASK_API_PORT: ${API_PORT:-18083}
+      TASK_DEMO_PASSWORD: ${TASK_DEMO_PASSWORD:-demo-local-only}
+    volumes:
+      - ./infra/tasks-realm.json:/opt/keycloak/data/import/tasks-realm.json:ro
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-18183}:8080"
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3; grep -q '200 OK' <&3"
+      start_period: 40s
+      interval: 5s
+      timeout: 5s
+      retries: 40
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:${API_PORT:-18083}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Tasks: "Host=db;Database=sandbox_task;Username=tasks_local;Password=${TASK_DB_PASSWORD:-local-db-only}"
+      Auth__Issuer: http://localhost:${KEYCLOAK_PORT:-18183}/realms/tasks
+      Auth__MetadataAddress: http://keycloak:8080/realms/tasks/.well-known/openid-configuration
+      Auth__Audience: task-api
+      Database__Migrate: "true"
+      Demo__Seed: "true"
+      Demo__Count: ${DEMO_COUNT:-1000}
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+volumes:
+  task-data:
